@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Barcode Receiver</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Barcode Receiver</h1>
+    <span id="status" class="badge">Ready for scanner</span>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Scanner / Manual entry</h2>
+      <p class="hint">Plug in a USB or Bluetooth scanner and just scan. Or type a code and press Enter.</p>
+      <input id="manualInput" type="text" placeholder="Scan or type barcode, then Enter" autocomplete="off" autofocus />
+    </section>
+
+    <section class="card">
+      <h2>2. Camera scan</h2>
+      <div class="row">
+        <button id="startCam">Start camera</button>
+        <button id="stopCam" class="secondary" disabled>Stop camera</button>
+      </div>
+      <div id="reader"></div>
+      <p class="hint">Camera needs HTTPS (GitHub Pages is HTTPS) and your permission.</p>
+    </section>
+
+    <section class="card">
+      <h2>3. Received barcodes <span id="count" class="badge">0</span></h2>
+      <div class="row">
+        <label><input type="checkbox" id="allowDup" /> Allow duplicates</label>
+        <label><input type="checkbox" id="beepOn" checked /> Beep</label>
+      </div>
+      <div class="row">
+        <input id="apiUrl" type="url" placeholder="Optional: API URL to POST each scan to" />
+      </div>
+      <div class="row">
+        <button id="exportCsv">Export CSV</button>
+        <button id="clearAll" class="danger">Clear all</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Barcode</th><th>Source</th><th>Time</th><th></th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
