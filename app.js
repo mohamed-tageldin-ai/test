@@ -118,27 +118,76 @@
   window.addEventListener("focus", () => input.focus());
 
   // ---------- 2. Camera ----------
-  $("startCam").onclick = async () => {
-    if (!window.Html5Qrcode) { setStatus("Camera library failed to load", true); return; }
-    html5Qr = new Html5Qrcode("reader");
+  function cameraErrorMessage(err) {
+    const name = err && err.name ? err.name : "";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError")
+      return "Camera permission denied. Click the lock icon in the address bar, allow Camera, then reload.";
+    if (name === "NotFoundError" || name === "DevicesNotFoundError")
+      return "No camera found on this device.";
+    if (name === "NotReadableError" || name === "TrackStartError")
+      return "Camera is busy or blocked by another app/tab. Close it and try again.";
+    if (name === "OverconstrainedError")
+      return "Requested camera not available. Try again.";
+    return "Camera error: " + (err && err.message ? err.message : err);
+  }
+
+  function pickCamera(cameras) {
+    const back = cameras.find((c) => /back|rear|environment/i.test(c.label));
+    return (back || cameras[cameras.length - 1]).id;
+  }
+
+  async function startCamera() {
+    if (!window.isSecureContext) {
+      setStatus("Camera needs HTTPS. Open the https:// GitHub Pages link (not file:// or http://).", true);
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus("This browser does not support camera access.", true);
+      return;
+    }
+    if (!window.Html5Qrcode) {
+      setStatus("Scanner library failed to load (check internet / ad-blocker).", true);
+      return;
+    }
+
+    $("startCam").disabled = true;
+    setStatus("Requesting camera permission...");
+
     try {
-      await html5Qr.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 160 } },
-        (text) => {
-          const now = Date.now();
-          if (text === lastCamCode && now - lastCamTime < 2000) return; // debounce
-          lastCamCode = text; lastCamTime = now;
-          receive(text, "camera");
-        }
-      );
-      $("startCam").disabled = true;
+      // Ask permission first so the browser prompt always appears and errors are clear.
+      const probe = await navigator.mediaDevices.getUserMedia({ video: true });
+      probe.getTracks().forEach((t) => t.stop());
+
+      const cameras = await Html5Qrcode.getCameras();
+      if (!cameras || !cameras.length) throw { name: "NotFoundError" };
+
+      html5Qr = new Html5Qrcode("reader");
+      const config = { fps: 10, qrbox: { width: 260, height: 160 } };
+      const onScan = (text) => {
+        const now = Date.now();
+        if (text === lastCamCode && now - lastCamTime < 2000) return; // debounce
+        lastCamCode = text; lastCamTime = now;
+        receive(text, "camera");
+      };
+
+      try {
+        await html5Qr.start(pickCamera(cameras), config, onScan);
+      } catch (e1) {
+        // Fallback: let the browser choose any camera
+        await html5Qr.start({ facingMode: "user" }, config, onScan);
+      }
+
       $("stopCam").disabled = false;
       setStatus("Camera scanning...");
     } catch (err) {
-      setStatus("Camera error: " + (err?.message || err), true);
+      console.error(err);
+      $("startCam").disabled = false;
+      html5Qr = null;
+      setStatus(cameraErrorMessage(err), true);
     }
-  };
+  }
+
+  $("startCam").onclick = startCamera;
 
   $("stopCam").onclick = async () => {
     if (html5Qr) {
